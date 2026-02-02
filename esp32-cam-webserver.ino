@@ -8,6 +8,7 @@
 #include "src/parsebytes.h"
 #include "time.h"
 #include <ESPmDNS.h>
+#include "src/prusa_connect.h"
 
 
 /* This sketch is a extension/expansion/reork of the 'official' ESP32 Camera example
@@ -78,6 +79,20 @@ IPAddress gw;
 // Declare external function from app_httpd.cpp
 extern void startCameraServer(int hPort, int sPort);
 extern void serialDump();
+
+// Prusa Connect client instance and runtime-storable credentials
+PrusaConnect prusa;
+
+// Runtime-stored Prusa credentials (persisted to SPIFFS)
+char prusaApiToken[256] = "";
+char prusaPrinterId[128] = "";
+char prusaCameraId[128] = "";
+char prusaCameraName[128] = "";
+
+// Extern declarations for app_httpd.cpp
+extern int autoBrightnessThreshold;
+extern bool smartBrightnessEnabled;
+extern bool prusaAutoRegister;
 
 // Names for the Camera. (set these in myconfig.h)
 #if defined(CAM_NAME)
@@ -188,6 +203,9 @@ int minFrameTime = MIN_FRAME_TIME;
 #endif
 
 bool autoLamp = false;         // Automatic lamp (auto on while camera running)
+bool smartBrightnessEnabled = true;  // Smart brightness: auto-adjust lamp based on scene brightness
+int autoBrightnessThreshold = 30;    // Brightness threshold (0-255) below which lamp activates
+bool prusaAutoRegister = false;      // Auto-attempt Prusa registration on startup if credentials present
 
 int lampChannel = 7;           // a free PWM channel (some channels used by camera)
 const int pwmfreq = 50000;     // 50K pwm frequency
@@ -868,6 +886,36 @@ void setup() {
     // Start the camera server
     startCameraServer(httpPort, streamPort);
 
+// If compile-time Prusa defines are provided, initialize now
+#if defined(ENABLE_PRUSA_CONNECT) && defined(PRUSA_API_TOKEN) && defined(PRUSA_PRINTER_ID) && defined(PRUSA_CAMERA_ID)
+    #ifdef PRUSA_CAMERA_NAME
+        const String _prusa_camera_name = String(PRUSA_CAMERA_NAME);
+    #else
+        const String _prusa_camera_name = String("ESP32 Camera");
+    #endif
+    const String _prusa_token = String(PRUSA_API_TOKEN);
+    const String _prusa_printer_id = String(PRUSA_PRINTER_ID);
+    const String _prusa_camera_id = String(PRUSA_CAMERA_ID);
+    prusa.initialize(_prusa_token, _prusa_printer_id, _prusa_camera_id, _prusa_camera_name);
+    String _cameraUrl = String("http://") + String(ip[0]) + "." + String(ip[1]) + "." + String(ip[2]) + "." + String(ip[3]);
+    prusa.setCameraUrl(_cameraUrl);
+    prusa.registerCamera();
+#endif
+
+// If runtime-stored Prusa credentials exist (loaded from SPIFFS), initialize and register now
+if (strlen(prusaApiToken) > 0 && strlen(prusaPrinterId) > 0 && strlen(prusaCameraId) > 0) {
+    String _token = String(prusaApiToken);
+    String _printer = String(prusaPrinterId);
+    String _camera = String(prusaCameraId);
+    String _name = String(prusaCameraName);
+    if (_name.length() == 0) _name = String(myName);
+    if (prusa.initialize(_token, _printer, _camera, _name)) {
+        String _cameraUrl = String("http://") + String(ip[0]) + "." + String(ip[1]) + "." + String(ip[2]) + "." + String(ip[3]);
+        prusa.setCameraUrl(_cameraUrl);
+        prusa.registerCamera();
+    }
+}
+
     if (critERR.length() == 0) {
         Serial.printf("\r\nCamera Ready!\r\nUse '%s' to connect\r\n", httpURL);
         Serial.printf("Stream viewer available at '%sview'\r\n", streamURL);
@@ -937,5 +985,10 @@ void loop() {
             }
             WifiSetup();
         }
+    }
+    // Prusa Connect periodic update (sends heartbeat, only when enabled)
+    // Only run Prusa heartbeat/update when we have runtime credentials present
+    if (strlen(prusaApiToken) != 0) {
+        prusa.update();
     }
 }

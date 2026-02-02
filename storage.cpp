@@ -9,6 +9,15 @@ extern int lampVal;       // The current Lamp value
 extern bool autoLamp;     // Automatic lamp mode
 extern int xclk;          // Camera module clock speed
 extern int minFrameTime;  // Limits framerate
+extern int autoBrightnessThreshold;  // Smart brightness threshold
+extern bool smartBrightnessEnabled;  // Smart brightness enabled
+extern bool prusaAutoRegister;       // Auto-register with Prusa
+
+// Prusa credentials persisted at runtime
+extern char prusaApiToken[];
+extern char prusaPrinterId[];
+extern char prusaCameraId[];
+extern char prusaCameraName[];
 
 /*
  * Useful utility when debugging...
@@ -127,6 +136,36 @@ void loadPrefs(fs::FS &fs){
     s->set_hmirror(s, jsonExtract(prefs, "hmirror").toInt());
     s->set_dcw(s, jsonExtract(prefs, "dcw").toInt());
     s->set_colorbar(s, jsonExtract(prefs, "colorbar").toInt());
+    // Load Prusa credentials if present
+    String pa = jsonExtract(prefs, "prusa_api_token");
+    if (pa.length() > 0) {
+        pa.replace('"', '\\"');
+        strncpy(prusaApiToken, pa.c_str(), 255);
+        prusaApiToken[255] = '\0';
+    }
+    String pp = jsonExtract(prefs, "prusa_printer_id");
+    if (pp.length() > 0) {
+        pp.replace('"', '\\"');
+        strncpy(prusaPrinterId, pp.c_str(), 127);
+        prusaPrinterId[127] = '\0';
+    }
+    String pc = jsonExtract(prefs, "prusa_camera_id");
+    if (pc.length() > 0) {
+        pc.replace('"', '\\"');
+        strncpy(prusaCameraId, pc.c_str(), 127);
+        prusaCameraId[127] = '\0';
+    }
+    String pn = jsonExtract(prefs, "prusa_camera_name");
+    if (pn.length() > 0) {
+        pn.replace('"', '\\"');
+        strncpy(prusaCameraName, pn.c_str(), 127);
+        prusaCameraName[127] = '\0';
+    }
+    // Load smart brightness settings
+    autoBrightnessThreshold = jsonExtract(prefs, "auto_brightness_threshold").toInt();
+    if (autoBrightnessThreshold <= 0) autoBrightnessThreshold = 30;
+    if (jsonExtract(prefs, "smart_brightness").toInt() == 0) smartBrightnessEnabled = false; else smartBrightnessEnabled = true;
+    if (jsonExtract(prefs, "prusa_auto_register").toInt() == 1) prusaAutoRegister = true; else prusaAutoRegister = false;
     // close the file
     file.close();
     dumpPrefs(SPIFFS);
@@ -175,6 +214,12 @@ void savePrefs(fs::FS &fs){
   p+=sprintf(p, "\"dcw\":%u,", s->status.dcw);
   p+=sprintf(p, "\"colorbar\":%u,", s->status.colorbar);
   p+=sprintf(p, "\"rotate\":\"%d\"", myRotation);
+  // Persist Prusa credentials (may be blank)
+  p+=sprintf(p, ",\"prusa_api_token\":\"%s\",\"prusa_printer_id\":\"%s\",\"prusa_camera_id\":\"%s\",\"prusa_camera_name\":\"%s\"",
+               prusaApiToken, prusaPrinterId, prusaCameraId, prusaCameraName);
+  // Persist smart features
+  p+=sprintf(p, ",\"smart_brightness\":%d,\"auto_brightness_threshold\":%d,\"prusa_auto_register\":%d",
+               smartBrightnessEnabled, autoBrightnessThreshold, prusaAutoRegister);
   *p++ = '}';
   *p++ = 0;
   file.print(json_response);

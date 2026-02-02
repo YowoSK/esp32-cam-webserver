@@ -59,6 +59,50 @@ const uint8_t index_simple_html[] = R"=====(<!doctype html>
                   <option value="0">THUMB (96x96)</option>
                 </select>
               </div>
+
+              <!-- Smart Features & Prusa Integration -->
+              <hr style="margin:12px 0; border:0; border-top:1px solid #999;">
+              <div style="font-weight:bold; margin:8px 0 4px 0;">Smart Features</div>
+              <div class="input-group">
+                <label for="smart_brightness">Auto Lamp on Dark</label>
+                <div class="switch">
+                  <input id="smart_brightness" type="checkbox" class="action-setting">
+                  <label class="slider" for="smart_brightness"></label>
+                </div>
+              </div>
+              <div class="input-group">
+                <label for="auto_brightness_threshold">Brightness Threshold</label>
+                <input id="auto_brightness_threshold" type="range" min="0" max="255" value="30" class="action-setting" style="width:100%; margin:4px 0;">
+                <span id="brightness_value" style="font-size:0.9em; color:#666;">30</span>
+              </div>
+
+              <hr style="margin:12px 0; border:0; border-top:1px solid #999;">
+              <div style="font-weight:bold; margin:8px 0 4px 0;">Prusa Connect</div>
+              <div id="prusa_status" style="margin-bottom:6px; padding:4px; background:#f5f5f5; border-radius:3px; font-size:0.9em;">Status: Not registered</div>
+              <div class="input-group">
+                <label for="prusa_api_token" style="font-size:0.9em;">API Token</label>
+                <input id="prusa_api_token" type="password" placeholder="Token" class="action-setting" style="font-size:0.85em; padding:4px;">
+              </div>
+              <div class="input-group">
+                <label for="prusa_printer_id" style="font-size:0.9em;">Printer ID</label>
+                <input id="prusa_printer_id" type="text" placeholder="printer id" class="action-setting" style="font-size:0.85em; padding:4px;">
+              </div>
+              <div class="input-group">
+                <label for="prusa_camera_id" style="font-size:0.9em;">Camera ID</label>
+                <input id="prusa_camera_id" type="text" placeholder="camera id" class="action-setting" style="font-size:0.85em; padding:4px;">
+              </div>
+              <div class="input-group">
+                <label for="prusa_camera_name" style="font-size:0.9em;">Name</label>
+                <input id="prusa_camera_name" type="text" placeholder="display name" class="action-setting" style="font-size:0.85em; padding:4px;">
+              </div>
+              <div class="input-group">
+                <label for="prusa_auto_register" style="font-size:0.9em;">Auto-Register</label>
+                <div class="switch">
+                  <input id="prusa_auto_register" type="checkbox" class="action-setting">
+                  <label class="slider" for="prusa_auto_register"></label>
+                </div>
+              </div>
+              <button id="prusa_register" style="width:100%; margin-top:6px; padding:6px; font-size:0.9em; background:#4CAF50; color:white; border:none; border-radius:4px; cursor:pointer;">Register</button>
               <!-- Hide the next entries, they are present in the body so that we
                   can pass settings to/from them for use in the scripting, not for user setting -->
               <div id="rotate" class="action-setting hidden"></div>
@@ -175,7 +219,8 @@ const uint8_t index_simple_html[] = R"=====(<!doctype html>
           value = '1'
           break
         default:
-          return
+          value = el.value
+          break
       }
 
       const query = `${baseHost}/control?var=${el.id}&val=${value}`
@@ -296,6 +341,42 @@ const uint8_t index_simple_html[] = R"=====(<!doctype html>
 
     framesize.onchange = () => {
       updateConfig(framesize)
+    }
+
+    // Smart brightness slider update
+    const autoBrightnessThreshold = document.getElementById('auto_brightness_threshold')
+    const brightnessValue = document.getElementById('brightness_value')
+    if (autoBrightnessThreshold) {
+      autoBrightnessThreshold.oninput = () => {
+        brightnessValue.innerHTML = autoBrightnessThreshold.value
+        updateRangeConfig(autoBrightnessThreshold)
+      }
+    }
+
+    // Prusa status indicator
+    const prusaToken = document.getElementById('prusa_api_token')
+    const prusaPrinter = document.getElementById('prusa_printer_id')
+    const prusaCamera = document.getElementById('prusa_camera_id')
+    const prusaStatus = document.getElementById('prusa_status')
+    const prusaRegisterButton = document.getElementById('prusa_register')
+
+    const updatePrusaStatus = () => {
+      if (prusaToken && prusaToken.value && prusaPrinter && prusaPrinter.value && prusaCamera && prusaCamera.value) {
+        prusaStatus.innerHTML = '<span style="color:green;">✓ Ready to register</span>'
+      } else {
+        prusaStatus.innerHTML = '<span style="color:orange;">⚠ Fill all fields</span>'
+      }
+    }
+
+    if (prusaToken) prusaToken.onchange = updatePrusaStatus
+    if (prusaPrinter) prusaPrinter.onchange = updatePrusaStatus
+    if (prusaCamera) prusaCamera.onchange = updatePrusaStatus
+
+    if (prusaRegisterButton) {
+      prusaRegisterButton.onclick = () => {
+        [prusaToken, prusaPrinter, prusaCamera, document.getElementById('prusa_camera_name'), document.getElementById('prusa_auto_register')].forEach(el => { if (el) updateConfig(el) })
+        updateConfig(prusaRegisterButton)
+      }
     }
 
     swapButton.onclick = () => {

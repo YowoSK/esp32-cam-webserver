@@ -26,6 +26,7 @@
 #include "src/favicons.h"
 #include "src/logo.h"
 #include "storage.h"
+#include "src/prusa_connect.h"
 
 // Functions from the main .ino
 extern void flashLED(int flashtime);
@@ -58,6 +59,18 @@ extern bool filesystem;
 extern String critERR;
 extern bool debugData;
 extern bool haveTime;
+// Prusa runtime credentials (declared in main sketch)
+extern char prusaApiToken[];
+extern char prusaPrinterId[];
+extern char prusaCameraId[];
+extern char prusaCameraName[];
+
+// Prusa client instance (from main sketch)
+extern PrusaConnect prusa;
+// Smart features
+extern int autoBrightnessThreshold;
+extern bool smartBrightnessEnabled;
+extern bool prusaAutoRegister;
 extern int sketchSize;
 extern int sketchSpace;
 extern String sketchMD5;
@@ -355,8 +368,8 @@ static esp_err_t stream_handler(httpd_req_t *req){
 static esp_err_t cmd_handler(httpd_req_t *req){
     char*  buf;
     size_t buf_len;
-    char variable[32] = {0,};
-    char value[32] = {0,};
+    char variable[48] = {0,};
+    char value[256] = {0,};
 
     flashLED(75);
 
@@ -441,6 +454,48 @@ static esp_err_t cmd_handler(httpd_req_t *req){
     else if(!strcmp(variable, "save_prefs")) {
         if (filesystem) savePrefs(SPIFFS);
     }
+    // Prusa credential handlers (string values expected)
+    else if(!strcmp(variable, "prusa_token") || !strcmp(variable, "prusa_api_token")) {
+        // store token
+        strncpy(prusaApiToken, value, sizeof(prusaApiToken)-1);
+        prusaApiToken[sizeof(prusaApiToken)-1] = '\0';
+    }
+    else if(!strcmp(variable, "prusa_printer_id")) {
+        strncpy(prusaPrinterId, value, sizeof(prusaPrinterId)-1);
+        prusaPrinterId[sizeof(prusaPrinterId)-1] = '\0';
+    }
+    else if(!strcmp(variable, "prusa_camera_id")) {
+        strncpy(prusaCameraId, value, sizeof(prusaCameraId)-1);
+        prusaCameraId[sizeof(prusaCameraId)-1] = '\0';
+    }
+    else if(!strcmp(variable, "prusa_camera_name")) {
+        strncpy(prusaCameraName, value, sizeof(prusaCameraName)-1);
+        prusaCameraName[sizeof(prusaCameraName)-1] = '\0';
+    }
+    else if(!strcmp(variable, "prusa_register")) {
+        // trigger registration using stored credentials
+        if (strlen(prusaApiToken) && strlen(prusaPrinterId) && strlen(prusaCameraId)) {
+            String _token = String(prusaApiToken);
+            String _printer = String(prusaPrinterId);
+            String _camera = String(prusaCameraId);
+            String _name = String(prusaCameraName);
+            if (_name.length() == 0) _name = String(myName);
+            if (prusa.initialize(_token, _printer, _camera, _name)) {
+                String _cameraUrl = String("http://") + String(ip[0]) + "." + String(ip[1]) + "." + String(ip[2]) + "." + String(ip[3]);
+                prusa.setCameraUrl(_cameraUrl);
+                prusa.registerCamera();
+            }
+        }
+    }
+    else if(!strcmp(variable, "smart_brightness")) {
+        smartBrightnessEnabled = (val != 0);
+    }
+    else if(!strcmp(variable, "auto_brightness_threshold")) {
+        autoBrightnessThreshold = constrain(val, 0, 255);
+    }
+    else if(!strcmp(variable, "prusa_auto_register")) {
+        prusaAutoRegister = (val != 0);
+    }
     else if(!strcmp(variable, "clear_prefs")) {
         if (filesystem) removePrefs(SPIFFS);
     }
@@ -508,6 +563,12 @@ static esp_err_t status_handler(httpd_req_t *req){
         p+=sprintf(p, "\"code_ver\":\"%s\",", myVer);
         p+=sprintf(p, "\"rotate\":\"%d\",", myRotation);
         p+=sprintf(p, "\"stream_url\":\"%s\"", streamURL);
+        // include persisted Prusa credentials (if any)
+        p+=sprintf(p, ",\"prusa_api_token\":\"%s\",\"prusa_printer_id\":\"%s\",\"prusa_camera_id\":\"%s\",\"prusa_camera_name\":\"%s\"",
+                     prusaApiToken, prusaPrinterId, prusaCameraId, prusaCameraName);
+        // include smart features
+        p+=sprintf(p, ",\"smart_brightness\":%d,\"auto_brightness_threshold\":%d,\"prusa_auto_register\":%d",
+                     smartBrightnessEnabled, autoBrightnessThreshold, prusaAutoRegister);
     }
     *p++ = '}';
     *p++ = 0;

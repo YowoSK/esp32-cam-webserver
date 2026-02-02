@@ -277,6 +277,51 @@ const uint8_t index_ov3660_html[] = R"=====(<!doctype html>
                 <button id="reboot" title="Reboot the camera module">Reboot</button>
                 <button id="save_prefs" title="Save Preferences on camera module">Save</button>
                 <button id="clear_prefs" title="Erase saved Preferences on camera module">Erase</button>
+                
+                <!-- Smart Features Section -->
+                <hr style="margin:12px 0; border:0; border-top:1px solid #aaa;">
+                <div style="font-weight:bold; margin:8px 0 6px 0;">Smart Features</div>
+                <div>
+                  <label for="smart_brightness">Auto Lamp on Dark</label>
+                  <div class="switch">
+                    <input id="smart_brightness" type="checkbox" class="default-action">
+                    <label class="slider" for="smart_brightness"></label>
+                  </div>
+                </div>
+                <div>
+                  <label for="auto_brightness_threshold">Brightness Threshold</label>
+                  <input id="auto_brightness_threshold" type="range" min="0" max="255" value="30" class="default-action" style="width:100%; margin:4px 0;">
+                  <span id="brightness_value">30</span>
+                </div>
+
+                <!-- Prusa Connect Section -->
+                <hr style="margin:12px 0; border:0; border-top:1px solid #aaa;">
+                <div style="font-weight:bold; margin:8px 0 6px 0;">Prusa Connect Integration</div>
+                <div id="prusa_status" style="margin-bottom:8px; padding:6px; background:#f5f5f5; border-radius:4px;">Status: Not registered</div>
+                <div style="margin-top:8px;">
+                  <label for="prusa_api_token">Prusa API Token</label>
+                  <input id="prusa_api_token" class="default-action" type="password" placeholder="Paste API token here">
+                </div>
+                <div>
+                  <label for="prusa_printer_id">Prusa Printer ID</label>
+                  <input id="prusa_printer_id" class="default-action" type="text" placeholder="printer id">
+                </div>
+                <div>
+                  <label for="prusa_camera_id">Prusa Camera ID</label>
+                  <input id="prusa_camera_id" class="default-action" type="text" placeholder="camera id">
+                </div>
+                <div>
+                  <label for="prusa_camera_name">Prusa Camera Name</label>
+                  <input id="prusa_camera_name" class="default-action" type="text" placeholder="display name">
+                </div>
+                <div>
+                  <label for="prusa_auto_register">Auto-Register on Startup</label>
+                  <div class="switch">
+                    <input id="prusa_auto_register" type="checkbox" class="default-action">
+                    <label class="slider" for="prusa_auto_register"></label>
+                  </div>
+                </div>
+                <button id="prusa_register" title="Register camera with Prusa Connect">Register Prusa Now</button>
               </div>
               <div class="input-group" id="cam_name-group">
                 <label for="cam_name">
@@ -332,6 +377,16 @@ const uint8_t index_ov3660_html[] = R"=====(<!doctype html>
     const savePrefsButton = document.getElementById('save_prefs')
     const clearPrefsButton = document.getElementById('clear_prefs')
     const rebootButton = document.getElementById('reboot')
+    const smartBrightness = document.getElementById('smart_brightness')
+    const autoBrightnessThreshold = document.getElementById('auto_brightness_threshold')
+    const brightnessValue = document.getElementById('brightness_value')
+    const prusaToken = document.getElementById('prusa_api_token')
+    const prusaPrinter = document.getElementById('prusa_printer_id')
+    const prusaCamera = document.getElementById('prusa_camera_id')
+    const prusaName = document.getElementById('prusa_camera_name')
+    const prusaAutoReg = document.getElementById('prusa_auto_register')
+    const prusaStatus = document.getElementById('prusa_status')
+    const prusaRegisterButton = document.getElementById('prusa_register')
     const minFrameTime = document.getElementById('min_frame_time')
 
     const hide = el => {
@@ -441,7 +496,8 @@ const uint8_t index_ov3660_html[] = R"=====(<!doctype html>
           value = '1'
           break
         default:
-          return
+          value = el.value
+          break
       }
 
       const query = `${baseHost}/control?var=${el.id}&val=${value}`
@@ -612,6 +668,8 @@ const uint8_t index_ov3660_html[] = R"=====(<!doctype html>
 
     savePrefsButton.onclick = () => {
       if (confirm("Save the current preferences?")) {
+        // send prusa fields before persisting
+        [prusaToken, prusaPrinter, prusaCamera, prusaName, smartBrightness, autoBrightnessThreshold, prusaAutoReg].forEach(el => { if (el && (el.value || el.type === 'checkbox')) updateConfig(el); });
         updateConfig(savePrefsButton);
       }
     }
@@ -621,6 +679,31 @@ const uint8_t index_ov3660_html[] = R"=====(<!doctype html>
         updateConfig(clearPrefsButton);
       }
     }
+
+    prusaRegisterButton.onclick = () => {
+      [prusaToken, prusaPrinter, prusaCamera, prusaName, prusaAutoReg].forEach(el => { if (el) updateConfig(el); });
+      updateConfig(prusaRegisterButton);
+    }
+
+    // Update brightness display
+    if (autoBrightnessThreshold) {
+      autoBrightnessThreshold.oninput = () => {
+        brightnessValue.innerHTML = autoBrightnessThreshold.value;
+        updateRangeConfig(autoBrightnessThreshold);
+      }
+    }
+
+    // Update Prusa status display
+    const updatePrusaStatus = () => {
+      if (prusaToken && prusaToken.value && prusaPrinter && prusaPrinter.value && prusaCamera && prusaCamera.value) {
+        prusaStatus.innerHTML = '<span style="color:green;">✓ Credentials provided (click Register to activate)</span>';
+      } else {
+        prusaStatus.innerHTML = '<span style="color:orange;">⚠ Incomplete - fill all Prusa fields</span>';
+      }
+    }
+    if (prusaToken) prusaToken.onchange = updatePrusaStatus;
+    if (prusaPrinter) prusaPrinter.onchange = updatePrusaStatus;
+    if (prusaCamera) prusaCamera.onchange = updatePrusaStatus;
 
     rebootButton.onclick = () => {
       if (confirm("Reboot the Camera Module?")) {
