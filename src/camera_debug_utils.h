@@ -6,6 +6,7 @@
 
 #include <Arduino.h>
 #include <esp_camera.h>
+#include <esp_heap_caps.h>
 
 class CameraDebugger {
 public:
@@ -97,7 +98,8 @@ public:
         Serial.printf("  Free Heap: %u bytes (%.1f%%)\r\n", 
             free_heap, (float)free_heap / heap_size * 100);
         Serial.printf("  Minimum Free: %u bytes\r\n", min_free);
-        Serial.printf("  Fragmentation: %u%%\r\n", ESP.getHeapFragmentation());
+        size_t largest_free = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+        Serial.printf("  Largest free block: %u bytes\r\n", (unsigned int)largest_free);
     }
 
     // Print WiFi diagnostics

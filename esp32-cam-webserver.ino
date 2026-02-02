@@ -1,6 +1,7 @@
 #include <esp_camera.h>
 #include <esp_task_wdt.h>
 #include <WiFi.h>
+#include <esp_heap_caps.h>
 #include <DNSServer.h>
 #include <WiFiUdp.h>
 #include <ArduinoOTA.h>
@@ -320,7 +321,8 @@ void reportEnhancedStatus() {
         
         // Memory info
         Serial.printf("Free heap: %u bytes\r\n", ESP.getFreeHeap());
-        Serial.printf("Heap fragmentation: %u%%\r\n", ESP.getHeapFragmentation());
+            size_t largest_free = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+            Serial.printf("Largest free block: %u bytes\r\n", (unsigned int)largest_free);
         
         // WiFi info
         if (WiFi.status() == WL_CONNECTED) {
