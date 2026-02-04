@@ -614,16 +614,126 @@ Enhancements:
 - Check MicroSD card is 3.3V (not 5V)
 - Provide Serial Monitor output
 
+## License
+
+Apache License 2.0 - See [LICENSE](LICENSE) file for details.
+
+Original project by [easytarget](https://github.com/easytarget/esp32-cam-webserver)
+
+Enhancements in v5.0:
+- Smart auto-brightness LED control with configurable threshold
+- Enhanced Prusa Connect integration (100% working)
+- Persistent configuration storage (SPIFFS)
+- Three responsive UI variants
+- Real-time web browser control for all features
+- Auto-registration option
+- Comprehensive documentation
+
+## Support & Troubleshooting
+
+### Getting Help
+1. **Read This README** - Most common issues covered above
+2. **Check Serial Monitor** - Shows detailed boot and error messages (115200 baud)
+3. **Review logs** - Check Prusa Connect dashboard for API errors
+4. **Test manually** - Try covering lens to trigger auto-lamp
+5. **Verify connection** - Use ping to test network connectivity
+
+### Debug Output Example
+Expected output when running correctly:
+```
+[I] SPIFFS: Mounting...
+[I] Camera initialized successfully
+[I] WiFi: Connecting to MyHomeWiFi...
+[I] WiFi: Connected! IP: 192.168.1.100
+[I] HTTP Server started on port 80
+[I] Settings loaded from SPIFFS
+[I] Smart features enabled: threshold=100
+[I] Prusa: Initializing with token...
+[I] Prusa: Camera registered successfully!
+```
+
+### Common Error Messages
+
+| Error | Cause | Solution |
+|-------|-------|----------|
+| "WiFi: Connection failed" | Wrong SSID/password | Check myconfig.h |
+| "HTTP Server failed" | Port 80 already in use | Restart device |
+| "SPIFFS failed" | Flash corruption | Use Arduino IDE to erase flash |
+| "Camera init failed" | Hardware issue | Check camera connection |
+| "Prusa: Registration failed" | Invalid token | Verify API token at Prusa Connect |
+
+### Reporting Issues
+When reporting issues, provide:
+1. Serial monitor output (full boot sequence)
+2. Hardware configuration (which ESP32-CAM model, sensor type)
+3. Steps to reproduce the issue
+4. Screenshots of error messages
+
 ## Contributing
 
-Contributions welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Contributions welcome! Areas for improvement:
+- Additional camera model support
+- Performance optimizations
+- UI enhancements
+- Documentation improvements
+- Bug fixes
 
-## Changelog
+See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
-See [CHANGELOG.md](CHANGELOG.md) for version history and updates.
+## Credits
+
+### Original Project
+- [easytarget/esp32-cam-webserver](https://github.com/easytarget/esp32-cam-webserver) - Core streaming infrastructure
+
+### Components Used
+- [Espressif ESP32 Arduino Core](https://github.com/espressif/arduino-esp32) - ESP32 support
+- [jsonlib](https://github.com/Benoit3/jsonlib) - JSON parsing
+- [PrusaConnect API](https://connect.prusa3d.com) - Cloud integration
+
+### Enhanced Features
+- Smart auto-brightness LED control system
+- Persistent settings management
+- Prusa Connect integration and registration
+- Multi-variant responsive UI
+- Comprehensive documentation
+
+## FAQ
+
+**Q: What cameras does this support?**
+A: OV2640, OV3660, GC032A, OV5640, and other sensors on ESP32-CAM modules.
+
+**Q: Can I use this with a 5V LED?**
+A: The ESP32-CAM's GPIO pins are 3.3V only. External LEDs must be controlled via logic level shifter or relay.
+
+**Q: Is the Prusa API token secure?**
+A: Yes. Token is masked in web UI, stored in SPIFFS only, and never logged. HTTPS is used for Prusa communication.
+
+**Q: Can I access the camera outside my home?**
+A: Yes, through Prusa Connect app (with Prusa account). Direct access requires manual port forwarding/VPN.
+
+**Q: How do I change WiFi network?**
+A: Edit myconfig.h with new SSID/password and reflash. Future version may support web-based WiFi config.
+
+**Q: What if I forget to click Save?**
+A: Settings are NOT automatically saved. You must click "Save" button for changes to persist across reboots.
+
+**Q: Can I use multiple cameras?**
+A: Yes! Each needs unique Camera ID. Register each separately in Prusa Connect.
+
+**Q: Does this work without Prusa account?**
+A: Yes! Local streaming works completely standalone. Prusa Connect is optional.
+
+**Q: How often should I rotate my API token?**
+A: Recommended every 30 days. Revoke old token in Prusa Connect, generate new one, update in web UI.
 
 ---
 
-**Made with ❤️ for Prusa 3D printer owners and ESP32 enthusiasts**
+**Made with ❤️ for makers, hobbyists, and 3D printing enthusiasts**
 
-For detailed setup instructions and troubleshooting, see project documentation.
+For detailed documentation see README.md (this file) and [API.md](API.md).
+
+**Quick Links:**
+- [Arduino IDE Download](https://www.arduino.cc/en/software)
+- [Prusa Connect](https://connect.prusa3d.com)
+- [Prusa Help Center](https://help.prusa3d.com/)
+- [GitHub Issues](https://github.com/easytarget/esp32-cam-webserver/issues)
